@@ -17,6 +17,7 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   html, body { margin: 0; height: 100%; }
+  body { overflow: hidden; }
   body {
     background: var(--bg); color: var(--text);
     font-family: -apple-system, "Apple SD Gothic Neo", sans-serif;
@@ -36,6 +37,8 @@
     border: 0; outline: 0; background: transparent; color: var(--text);
     font-size: 18px; line-height: 1.5; font-family: inherit; padding: 0;
     -webkit-user-select: text; user-select: text;
+    overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
   }
   textarea::placeholder { color: #b4bbc8; }
   .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -75,8 +78,6 @@
   .pad .debug-version { font-size: 10px; font-weight: 600; color: var(--sub); white-space: nowrap; }
   .pad .line-delete, .pad .space-key { grid-column: span 2; }
   .pad .line-delete { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 20px; }
-  #input { scrollbar-width: none; }
-  #input::-webkit-scrollbar { display: none; }
   .modal { position: fixed; inset: 0; background: rgba(20, 30, 50, .45); display: none;
            align-items: center; justify-content: center; padding: 24px; }
   .modal.show { display: flex; }
@@ -107,7 +108,7 @@
     <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="0">0</button>
     <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button class="fn backspace-key" data-k="back" aria-label="백스페이스"><span>⌫</span></button>
     <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button class="fn" data-k="enter" aria-label="줄바꿈">↵</button>
-    <button class="fn line-delete" data-k="line" aria-label="한 줄 지움"><span aria-hidden="true">⇤</span><span class="debug-version">(build: d00024)</span></button><button class="fn space-key" data-k="space" aria-label="빈칸">␣</button>
+    <button class="fn line-delete" data-k="line" aria-label="한 줄 지움"><span aria-hidden="true">⇤</span><span class="debug-version">(build: d00025)</span></button><button class="fn space-key" data-k="space" aria-label="빈칸">␣</button>
   </div>
   <div class="modal" id="modal">
     <div class="dialog">
@@ -119,12 +120,18 @@
 <script>
 const $ = id => document.getElementById(id);
 const inp = $('input');
-inp.addEventListener('input', () => { inp.scrollTop = inp.scrollHeight; });
+inp.addEventListener('input', () => {
+  // 커서가 입력 내용의 끝에 있을 때만 새 입력을 따라 아래로 이동
+  if (inp.selectionStart === inp.value.length && inp.selectionEnd === inp.value.length) {
+    inp.scrollTop = inp.scrollHeight;
+  }
+});
 
 /* ---- 키패드 ---- */
 function press(k) {
   inp.focus({ preventScroll: true });
   let s = inp.selectionStart, e = inp.selectionEnd;
+  const wasAtEnd = s === inp.value.length && e === inp.value.length;
 
   // 지원되는 Android 브라우저에서는 짧은 진동으로 입력 피드백 제공
   if (navigator.vibrate) navigator.vibrate(10);
@@ -132,7 +139,7 @@ function press(k) {
   if (k === 'back') {
     if (s === e && s > 0) s--;
     inp.setRangeText('', s, e, 'end');
-    inp.scrollTop = inp.scrollHeight;
+    if (wasAtEnd) inp.scrollTop = inp.scrollHeight;
     return;
   }
 
@@ -143,13 +150,13 @@ function press(k) {
     const lineEnd = nextNewline === -1 ? inp.value.length : nextNewline + 1;
     const deleteStart = nextNewline === -1 && lineStart > 0 ? lineStart - 1 : lineStart;
     inp.setRangeText('', deleteStart, lineEnd, 'start');
-    inp.scrollTop = inp.scrollHeight;
+    if (wasAtEnd) inp.scrollTop = inp.scrollHeight;
     return;
   }
 
   const t = k === 'space' ? ' ' : k === 'enter' ? '\n' : k;
   inp.setRangeText(t, s, e, 'end');
-  inp.scrollTop = inp.scrollHeight;
+  if (wasAtEnd) inp.scrollTop = inp.scrollHeight;
 }
 const pad = $('pad');
 
